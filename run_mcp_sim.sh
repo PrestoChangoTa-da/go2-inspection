@@ -10,13 +10,13 @@
 # The env exports below MUST match the terminals the sim runs in, or DDS discovery will not find the
 # services. They default to the sim runbook (domain 0) but respect any value already exported.
 
-# This script lives at <go2_ws>/src/run_mcp_sim.sh, so the workspace is one directory up from src/.
-WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVER="$WS/src/go2_inspection/go2_inspection/mcp_mission_server.py"
+# The workspace is the directory where this script lives.
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SERVER="$WS/go2_inspection/go2_inspection/mcp_mission_server.py"
 
 # Source ROS + the workspace overlay. Redirect sourcing chatter to stderr so it never corrupts the
 # MCP stdout channel (the JSON-RPC stream).
-source /opt/ros/jazzy/setup.bash 1>&2
+source /opt/ros/kilted/setup.bash 1>&2
 source "$WS/install/setup.bash" 1>&2
 
 # DDS discovery: the sim runs on the default domain (0), and the default transport already discovers

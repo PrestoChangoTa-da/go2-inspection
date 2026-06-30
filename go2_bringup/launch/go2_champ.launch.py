@@ -81,28 +81,28 @@ def _setup(context, *a, **k):
     gz_flags = "-s --headless-rendering -r -v3" if headless else "-r -v3"
     # gz must find the gz_ros2_control system plugin (libgz_ros2_control-system.so) — it lives
     # in the ROS lib dir, which is NOT on gz's default system-plugin search path.
-    ros_lib = os.path.join(
-        os.environ.get("AMENT_PREFIX_PATH", "/opt/ros/jazzy").split(":")[0], "lib"
-    )
+    ros_libs = [os.path.join(p, "lib") for p in os.environ.get("AMENT_PREFIX_PATH", "/opt/ros/kilted").split(":")]
     sys_plugin_path = os.pathsep.join(
         p
-        for p in ["/opt/ros/jazzy/lib", ros_lib, os.environ.get("GZ_SIM_SYSTEM_PLUGIN_PATH", "")]
+        for p in [*ros_libs, os.environ.get("GZ_SIM_SYSTEM_PLUGIN_PATH", "")]
         if p
     )
-    gz = ExecuteProcess(
-        cmd=["gz", "sim", *gz_flags.split(), world_path],
-        output="screen",
-        additional_env={
-            "GZ_SIM_RESOURCE_PATH": f"{worlds}:{desc}",
-            "GZ_SIM_SYSTEM_PLUGIN_PATH": sys_plugin_path,
-            # Force gz/Ogre2 to use NVIDIA's EGL ICD for offscreen sensor (camera)
-            # rendering. Without this the EGL loader falls back to llvmpipe software
-            # rendering, which is slow enough to starve other CPU-bound nodes. The
-            # PRIME vars route rendering to the discrete NVIDIA GPU.
+    use_nvidia = LaunchConfiguration("nvidia_egl").perform(context).lower() in ("1", "true", "yes")
+    gz_env = {
+        "GZ_SIM_RESOURCE_PATH": f"{worlds}:{desc}",
+        "GZ_SIM_SYSTEM_PLUGIN_PATH": sys_plugin_path,
+    }
+    if use_nvidia:
+        gz_env.update({
             "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
             "__NV_PRIME_RENDER_OFFLOAD": "1",
             "__GLX_VENDOR_LIBRARY_NAME": "nvidia",
-        },
+        })
+
+    gz = ExecuteProcess(
+        cmd=["gz", "sim", *gz_flags.split(), world_path],
+        output="screen",
+        additional_env=gz_env,
     )
 
     rsp = Node(
@@ -191,9 +191,15 @@ def _setup(context, *a, **k):
 
 
 def generate_launch_description():
+    has_nvidia = os.path.exists("/usr/share/glvnd/egl_vendor.d/10_nvidia.json")
     return LaunchDescription(
         [
             DeclareLaunchArgument("headless", default_value="false"),
+            DeclareLaunchArgument(
+                "nvidia_egl",
+                default_value=str(has_nvidia).lower(),
+                description="Force NVIDIA EGL offscreen rendering (auto-detected by default)",
+            ),
             DeclareLaunchArgument("world", default_value="lab.sdf"),
             DeclareLaunchArgument("champ", default_value="true"),
             DeclareLaunchArgument("spawn_x", default_value="0.0"),

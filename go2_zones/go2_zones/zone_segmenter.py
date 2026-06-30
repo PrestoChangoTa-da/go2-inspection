@@ -174,6 +174,12 @@ def main_standalone(npz_path):
 
 # ---- ROS 2 node ----
 def main(args=None):
+    import sys
+    npz_args = [arg for arg in sys.argv if arg.endswith(".npz")]
+    if npz_args:
+        main_standalone(npz_args[-1])
+        return
+
     import rclpy
     from rclpy.node import Node
     from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
@@ -184,7 +190,10 @@ def main(args=None):
     class ZoneSegmenter(Node):
         def __init__(self):
             super().__init__("zone_segmenter")
-            self.declare_parameter("use_sim_time", True)
+            try:
+                self.declare_parameter("use_sim_time", True)
+            except Exception:
+                pass
             self.declare_parameter("core_dist_m", 1.6)
             self.declare_parameter("min_area_m2", 6.0)
             self.declare_parameter("island_max_m2", 2.5)
@@ -267,7 +276,8 @@ def main(args=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1].endswith(".npz"):
-        main_standalone(sys.argv[1])
+    npz_args = [arg for arg in sys.argv if arg.endswith(".npz")]
+    if npz_args:
+        main_standalone(npz_args[-1])
     else:
         main()

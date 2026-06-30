@@ -53,6 +53,16 @@ The robot returns the structured findings — objects, counts, confidences, and 
 
 ---
 
+## Recent Updates & Fixes
+
+This project has been updated to resolve several hardware and ROS 2 distribution quirks:
+- **Nav2 Message Compatibilty:** Fixed `Twist` vs `TwistStamped` incompatibility between ROS 2 Kilted/Jazzy Nav2 and the CHAMP gait controller.
+- **Gazebo Rendering & Hardware Acceleration:** Resolved absolute-path particle rendering issues (white distortions) in the Gazebo `inspection_arena` and added a smart NVIDIA/AMD EGL toggle for Gazebo plugins.
+- **Map Saving Pipeline:** Fixed offline map generation and the `zone_segmenter` standalone execution, handling modern ROS 2 `use_sim_time` auto-declaration crashes and correctly bypassing `ros2 run` injected arguments.
+- **Docker Containerization:** Added a complete hardware-accelerated Docker environment to run the entire project smoothly without host dependency issues.
+
+---
+
 ## Architecture
 
 ### Runtime data flow
@@ -158,11 +168,30 @@ The MCP server (`mcp_mission_server`) exposes these tools; the phrases are examp
 ## Quickstart
 
 ### Prerequisites
-- ROS 2 **Jazzy**, Gazebo **Harmonic** (`ros-jazzy-ros-gz`), Nav2, RTAB‑Map, `pointcloud_to_laserscan`, octomap server.
+- ROS 2 **Kilted/Jazzy**, Gazebo **Harmonic** (`ros-jazzy-ros-gz`), Nav2, RTAB‑Map, `pointcloud_to_laserscan`, octomap server.
 - Python deps for inspection: `ultralytics` (YOLOE), OpenCV, NumPy.
 - For natural‑language control: the [Claude CLI](https://docs.claude.com/en/docs/claude-code) with MCP support, and a Python venv with `fastmcp`.
 
-### Build
+*(Alternatively, use the newly provided Docker environment below!)*
+
+### Option A: Docker Deployment (Recommended)
+You can launch the entire stack using the provided `docker-compose.yml`. This automatically passes through your GPU for Gazebo and RViz.
+```bash
+# Allow Docker to draw windows on your host screen
+xhost +local:root
+
+# Build the image
+docker-compose build
+
+# Run mapping or inspection directly!
+docker-compose up sim-mapping
+# OR
+docker-compose up sim-inspection
+```
+*Your code directory and `~/.go2_maps` are mounted live into the container.*
+
+### Option B: Native Host Deployment
+#### Build
 ```bash
 cd go2-sim/go2_ws
 colcon build --symlink-install

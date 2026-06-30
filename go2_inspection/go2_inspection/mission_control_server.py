@@ -46,7 +46,7 @@ MANIFEST = os.path.join(GAUGES_ROOT, "facility_inspection_manifest.json")
 PKG_DIR = os.path.dirname(os.path.realpath(__file__))
 DEFAULT_WS = os.environ.get(
     "GO2_WS",
-    os.path.abspath(os.path.join(PKG_DIR, "../../../..")),
+    os.path.expanduser("~/.go2_maps"),
 )
 
 DEFAULT_ZONES = "~/.go2_maps/facility_inspection_zones.yaml"
@@ -481,11 +481,11 @@ class MissionControl(Node):
                 "exploration is still running -- call stop_exploration before save_map "
                 "(saving mid-mapping snapshots a moving/locked map)",
             )
-        npz = os.path.join(self.ws, "maps", f"{self.map_name}_map.npz")
-        seg = os.path.join(self.ws, "go2_ws", "src", "go2_zones", "go2_zones", "zone_segmenter.py")
+        os.makedirs(self.ws, exist_ok=True)
+        npz = os.path.join(self.ws, f"{self.map_name}_map.npz")
         steps = [
             (["python3", os.path.join(PKG_DIR, "map_grab.py"), npz], 30, "grab"),
-            (["python3", seg, npz], 60, "zones"),
+            (["ros2", "run", "go2_zones", "zone_segmenter", npz], 60, "zones"),
             (["python3", os.path.join(PKG_DIR, "npz_to_map.py"), npz], 30, "pgm"),
         ]
         lines = []
@@ -502,12 +502,12 @@ class MissionControl(Node):
                 return self._ok(res, False, f"save step '{label}' TIMEOUT")
         # zone_segmenter writes a generic 'zones.yaml' beside the npz -> name it per-map (matches the
         # npz/pgm/db prefix) so multiple maps (maze vs facility) don't clobber each other.
-        generic = os.path.join(self.ws, "maps", "zones.yaml")
-        zones_out = os.path.join(self.ws, "maps", f"{self.map_name}_zones.yaml")
+        generic = os.path.join(self.ws, "zones.yaml")
+        zones_out = os.path.join(self.ws, f"{self.map_name}_zones.yaml")
         if os.path.exists(generic):
             os.replace(generic, zones_out)
         db = os.path.expanduser("~/.ros/rtabmap.db")
-        db_out = os.path.join(self.ws, "maps", f"{self.map_name}.db")
+        db_out = os.path.join(self.ws, f"{self.map_name}.db")
         if os.path.exists(db):
             cp = subprocess.run(
                 ["cp", db, db_out], env=_env(), capture_output=True, text=True, timeout=30
